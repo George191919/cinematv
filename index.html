@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cinema TV Display - Now Showing & Coming Soon</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: #0b0d13;
+      color: #ffffff;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* மேல் பகுதி: இரண்டு கட்டங்கள் (Now Showing & Coming Soon) */
+    .tv-main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 16px 16px 10px 16px;
+      height: calc(100vh - 135px);
+    }
+
+    .trailer-box {
+      background: #141824;
+      border: 2px solid #262d40;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      position: relative;
+    }
+
+    .box-header {
+      padding: 12px 18px;
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .now-header {
+      background: linear-gradient(90deg, #b91c1c, #7f1d1d);
+      color: #fff;
+      border-bottom: 2px solid #f87171;
+    }
+
+    .soon-header {
+      background: linear-gradient(90deg, #b45309, #78350f);
+      color: #fef08a;
+      border-bottom: 2px solid #fbbf24;
+    }
+
+    .video-wrapper {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      position: relative;
+    }
+
+    .video-wrapper iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    /* கீழ் பகுதி: Next Show விபரங்கள் */
+    .next-show-bar {
+      height: 130px;
+      background: linear-gradient(180deg, #161b29 0%, #090b10 100%);
+      border-top: 3px solid #eab308;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .next-label {
+      background: #eab308;
+      color: #000;
+      font-weight: 900;
+      font-size: 1.35rem;
+      padding: 14px 20px;
+      border-radius: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      text-align: center;
+      line-height: 1.2;
+      box-shadow: 0 0 15px rgba(234, 179, 8, 0.4);
+    }
+
+    .shows-container {
+      flex: 1;
+      display: flex;
+      gap: 16px;
+      overflow: hidden;
+      align-items: center;
+    }
+
+    .show-card {
+      background: #1e2536;
+      border-left: 6px solid #ef4444;
+      padding: 12px 20px;
+      border-radius: 8px;
+      flex: 1;
+      min-width: 220px;
+      max-width: 380px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .show-card.starting-soon {
+      border-left-color: #22c55e;
+      background: #192b28;
+    }
+
+    .show-title {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+    }
+
+    .show-time {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #facc15;
+    }
+
+    .no-shows-msg {
+      font-size: 1.4rem;
+      color: #94a3b8;
+      font-weight: 600;
+      padding-left: 10px;
+    }
+
+    .clock-box {
+      text-align: right;
+      min-width: 170px;
+      border-left: 1px solid #334155;
+      padding-left: 18px;
+    }
+
+    .clock-time {
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: #38bdf8;
+    }
+
+    .clock-date {
+      font-size: 0.95rem;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- மேல் பகுதி: 2 கட்டங்கள் -->
+  <div class="tv-main">
+    <!-- கட்டம் 1: Now Showing -->
+    <div class="trailer-box">
+      <div class="box-header now-header">
+        <span>🎬 NOW SHOWING</span>
+      </div>
+      <div class="video-wrapper">
+        <div id="playerNow"></div>
+      </div>
+    </div>
+
+    <!-- கட்டம் 2: Coming Soon -->
+    <div class="trailer-box">
+      <div class="box-header soon-header">
+        <span>🔥 COMING SOON</span>
+      </div>
+      <div class="video-wrapper">
+        <div id="playerSoon"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- கீழ் பகுதி: Next Show Title & Time -->
+  <div class="next-show-bar">
+    <div class="next-label">NEXT<br>SHOW</div>
+    <div class="shows-container" id="showsContainer">
+      <!-- தற்போதைய நேரத்திற்கு அடுத்த காட்சிகள் தானாக இங்கு வரும் -->
+    </div>
+    <div class="clock-box">
+      <div class="clock-time" id="liveClock">00:00 PM</div>
+      <div class="clock-date" id="liveDate">Loading...</div>
+    </div>
+  </div>
+
+  <!-- YouTube IFrame API -->
+  <script src="https://www.youtube.com/iframe_api"></script>
+
+  <script>
+    // =========================================================================
+    // 1. YOUTUBE TRAILERS SETTINGS
+    // =========================================================================
+    const NOW_SHOWING_LINKS = [
+      "https://youtu.be/aGSOpb_6kv8?si=-c8O_z5ygZ8pqMMU",
+      "https://youtu.be/mm55UVZ0AxM?si=CUzxKigPcUoRnji5",
+      "https://youtu.be/RpjvbsqyUUQ?si=--yGhy57h1gRnC5e",
+      "https://youtu.be/w_xelqOAdRk?si=ulXrlmlGbRJY9UjC"
+    ];
+
+    const COMING_SOON_LINKS = [
+      "https://youtu.be/ERn2EsJDe7w?si=UkCGzZlI5HQB4ovP",
+      "https://youtu.be/c1YVm3jHwGI?si=rbaOf1aIE29dCYyK"
+    ];
+
+    // =========================================================================
+    // 2. அன்றைய தினத்திற்கான அனைத்து SHOW TIMES (24-Hour Format: "HH:MM")
+    // =========================================================================
+    const TODAY_SHOW_SCHEDULE = [
+      // 12:00 PM
+      { time: "12:00", title: "HELLO KADHAL" },
+      { time: "12:00", title: "TRAIN" },
+      { time: "12:00", title: "DELIVERY BOY" },
+
+      // 03:00 PM
+      { time: "15:00", title: "HELLO KADHAL" },
+      { time: "15:00", title: "TRAIN" },
+      { time: "15:00", title: "APPA KUTTY" },
+
+      // 06:00 PM
+      { time: "18:00", title: "TRAIN" },
+      { time: "18:00", title: "APPA KUTTY" },
+      { time: "18:00", title: "HELLO KADHAL" },
+
+      // 09:00 PM
+      { time: "21:00", title: "APPA KUTTY" },
+      { time: "21:00", title: "OM" },
+
+      // 09:15 PM
+      { time: "21:15", title: "TRAIN" }
+    ];
+
+    // திரையில் ஒரே நேரத்தில் எத்தனை Next Show பெட்டிகள் தெரிய வேண்டும்?
+    const MAX_VISIBLE_SHOWS = 3;
+
+    // =========================================================================
+    // கீழே உள்ள கோடிங்கை மாற்றத் தேவையில்லை (Auto Logic)
+    // =========================================================================
+    let playerNow = null;
+    let playerSoon = null;
+    let nowIndex = 0;
+    let soonIndex = 0;
+
+    // YouTube Link-லிருந்து Video ID பிரித்தெடுத்தல்
+    function extractVideoID(url) {
+      if (!url) return null;
+      url = url.trim();
+      const regExp = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+      const match = url.match(regExp);
+      if (match && match[1]) return match[1];
+      if (url.length === 11) return url;
+      return null;
+    }
+
+    const nowIds = NOW_SHOWING_LINKS.map(extractVideoID).filter(Boolean);
+    const soonIds = COMING_SOON_LINKS.map(extractVideoID).filter(Boolean);
+
+    // 24-Hour நேரத்தை 12-Hour AM/PM ஆக மாற்றும் Function
+    function formatTo12Hour(time24) {
+      const [hStr, mStr] = time24.split(":");
+      let hours = parseInt(hStr, 10);
+      const ampm = hours >= 12 ? "PM" : "AM";
+      hours = hours % 12 || 12;
+      return `${String(hours).padStart(2, "0")}:${mStr} ${ampm}`;
+    }
+
+    // தற்போதைய நேரத்திற்கு அடுத்து வரும் காட்சிகளை மட்டும் வடிகட்டி காட்டுதல்
+    function updateNextShows() {
+      const now = new Date();
+      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+      const upcomingShows = TODAY_SHOW_SCHEDULE
+        .map(show => {
+          const [h, m] = show.time.split(":").map(Number);
+          return { ...show, totalMinutes: h * 60 + m };
+        })
+        .filter(show => show.totalMinutes >= currentMinutes)
+        .sort((a, b) => a.totalMinutes - b.totalMinutes)
+        .slice(0, MAX_VISIBLE_SHOWS);
+
+      const container = document.getElementById("showsContainer");
+      container.innerHTML = "";
+
+      if (upcomingShows.length === 0) {
+        container.innerHTML = `<div class="no-shows-msg">இன்றைய காட்சிகள் அனைத்தும் நிறைவடைந்தன</div>`;
+        return;
+      }
+
+      upcomingShows.forEach(show => {
+        const diff = show.totalMinutes - currentMinutes;
+        const isStartingSoon = diff <= 30; // 30 நிமிடத்திற்குள் காட்சி இருந்தால் பச்சை நிற பார்டர்
+
+        const card = document.createElement("div");
+        card.className = `show-card ${isStartingSoon ? "starting-soon" : ""}`;
+        card.innerHTML = `
+          <div class="show-title">${show.title}</div>
+          <div class="show-time">⏰ ${formatTo12Hour(show.time)}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    // YouTube Player தொடங்குதல்
+    function onYouTubeIframeAPIReady() {
+      playerNow = new YT.Player('playerNow', {
+        videoId: nowIds[0] || '',
+        playerVars: {
+          autoplay: 1,
+          controls: 0,
+          rel: 0,
+          modestbranding: 1,
+          mute: 1
+        },
+        events: {
+          onReady: (e) => {
+            e.target.playVideo();
+          },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.ENDED) playNextNow();
+          },
+          onError: () => playNextNow()
+        }
+      });
+
+      playerSoon = new YT.Player('playerSoon', {
+        videoId: soonIds[0] || '',
+        playerVars: {
+          autoplay: 1,
+          controls: 0,
+          rel: 0,
+          modestbranding: 1,
+          mute: 1
+        },
+        events: {
+          onReady: (e) => {
+            e.target.playVideo();
+          },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.ENDED) playNextSoon();
+          },
+          onError: () => playNextSoon()
+        }
+      });
+    }
+
+    function playNextNow() {
+      if (!nowIds.length) return;
+      nowIndex = (nowIndex + 1) % nowIds.length;
+      playerNow.loadVideoById(nowIds[nowIndex]);
+    }
+
+    function playNextSoon() {
+      if (!soonIds.length) return;
+      soonIndex = (soonIndex + 1) % soonIds.length;
+      playerSoon.loadVideoById(soonIds[soonIndex]);
+    }
+
+    // திரையில் எங்காவது ஒருமுறை கிளிக் செய்தால் Now Showing சத்தம் On ஆகும்
+    document.body.addEventListener("click", function () {
+      if (playerNow && typeof playerNow.unMute === "function") {
+        playerNow.unMute();
+        playerNow.setVolume(100);
+      }
+    });
+
+    // நேரடி கடிகாரம் & அட்டவணை புதுப்பித்தல்
+    function updateClockAndSchedule() {
+      const now = new Date();
+      document.getElementById("liveClock").innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      document.getElementById("liveDate").innerText = now.toLocaleDateString([], { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+      updateNextShows();
+    }
+
+    // ஆரம்ப இயக்கம்
+    updateClockAndSchedule();
+    setInterval(updateClockAndSchedule, 10000);
+  </script>
+</body>
+</html>
