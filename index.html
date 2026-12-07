@@ -184,7 +184,7 @@
         <span>🎬 NOW SHOWING</span>
       </div>
       <div class="video-wrapper">
-        <div id="playerNow"></div>
+        <iframe id="frameNow" allow="autoplay; encrypted-media" allowfullscreen></iframe>
       </div>
     </div>
 
@@ -194,7 +194,7 @@
         <span>🔥 COMING SOON</span>
       </div>
       <div class="video-wrapper">
-        <div id="playerSoon"></div>
+        <iframe id="frameSoon" allow="autoplay; encrypted-media" allowfullscreen></iframe>
       </div>
     </div>
   </div>
@@ -202,17 +202,12 @@
   <!-- கீழ் பகுதி: Next Show Title & Time -->
   <div class="next-show-bar">
     <div class="next-label">NEXT<br>SHOW</div>
-    <div class="shows-container" id="showsContainer">
-      <!-- தற்போதைய நேரத்திற்கு அடுத்த காட்சிகள் தானாக இங்கு வரும் -->
-    </div>
+    <div class="shows-container" id="showsContainer"></div>
     <div class="clock-box">
       <div class="clock-time" id="liveClock">00:00 PM</div>
       <div class="clock-date" id="liveDate">Loading...</div>
     </div>
   </div>
-
-  <!-- YouTube IFrame API -->
-  <script src="https://www.youtube.com/iframe_api"></script>
 
   <script>
     // =========================================================================
@@ -229,6 +224,10 @@
       "https://youtu.be/ERn2EsJDe7w?si=UkCGzZlI5HQB4ovP",
       "https://youtu.be/c1YVm3jHwGI?si=rbaOf1aIE29dCYyK"
     ];
+
+    // ஒவ்வொரு டிரெய்லரும் எத்தனை வினாடிகள் ஓடிவிட்டு அடுத்த வீடியோவிற்கு மாற வேண்டும்?
+    // (உதாரணம்: 150 = 2 நிமிடம் 30 வினாடிகள்)
+    const TRAILER_SWITCH_SECONDS = 150;
 
     // =========================================================================
     // 2. அன்றைய தினத்திற்கான அனைத்து SHOW TIMES (24-Hour Format: "HH:MM")
@@ -257,18 +256,11 @@
       { time: "21:15", title: "TRAIN" }
     ];
 
-    // திரையில் ஒரே நேரத்தில் எத்தனை Next Show பெட்டிகள் தெரிய வேண்டும்?
     const MAX_VISIBLE_SHOWS = 3;
 
     // =========================================================================
-    // கீழே உள்ள கோடிங்கை மாற்றத் தேவையில்லை (Auto Logic)
+    // Auto Logic (மாற்றத் தேவையில்லை)
     // =========================================================================
-    let playerNow = null;
-    let playerSoon = null;
-    let nowIndex = 0;
-    let soonIndex = 0;
-
-    // YouTube Link-லிருந்து Video ID பிரித்தெடுத்தல்
     function extractVideoID(url) {
       if (!url) return null;
       url = url.trim();
@@ -281,6 +273,25 @@
 
     const nowIds = NOW_SHOWING_LINKS.map(extractVideoID).filter(Boolean);
     const soonIds = COMING_SOON_LINKS.map(extractVideoID).filter(Boolean);
+
+    let nowIndex = 0;
+    let soonIndex = 0;
+
+    function buildEmbedUrl(videoId) {
+      return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&loop=1&playlist=${videoId}`;
+    }
+
+    function loadNowVideo() {
+      if (!nowIds.length) return;
+      document.getElementById("frameNow").src = buildEmbedUrl(nowIds[nowIndex]);
+      nowIndex = (nowIndex + 1) % nowIds.length;
+    }
+
+    function loadSoonVideo() {
+      if (!soonIds.length) return;
+      document.getElementById("frameSoon").src = buildEmbedUrl(soonIds[soonIndex]);
+      soonIndex = (soonIndex + 1) % soonIds.length;
+    }
 
     // 24-Hour நேரத்தை 12-Hour AM/PM ஆக மாற்றும் Function
     function formatTo12Hour(time24) {
@@ -315,7 +326,7 @@
 
       upcomingShows.forEach(show => {
         const diff = show.totalMinutes - currentMinutes;
-        const isStartingSoon = diff <= 30; // 30 நிமிடத்திற்குள் காட்சி இருந்தால் பச்சை நிற பார்டர்
+        const isStartingSoon = diff <= 30;
 
         const card = document.createElement("div");
         card.className = `show-card ${isStartingSoon ? "starting-soon" : ""}`;
@@ -327,70 +338,6 @@
       });
     }
 
-    // YouTube Player தொடங்குதல்
-    function onYouTubeIframeAPIReady() {
-      playerNow = new YT.Player('playerNow', {
-        videoId: nowIds[0] || '',
-        playerVars: {
-          autoplay: 1,
-          controls: 0,
-          rel: 0,
-          modestbranding: 1,
-          mute: 1
-        },
-        events: {
-          onReady: (e) => {
-            e.target.playVideo();
-          },
-          onStateChange: (e) => {
-            if (e.data === YT.PlayerState.ENDED) playNextNow();
-          },
-          onError: () => playNextNow()
-        }
-      });
-
-      playerSoon = new YT.Player('playerSoon', {
-        videoId: soonIds[0] || '',
-        playerVars: {
-          autoplay: 1,
-          controls: 0,
-          rel: 0,
-          modestbranding: 1,
-          mute: 1
-        },
-        events: {
-          onReady: (e) => {
-            e.target.playVideo();
-          },
-          onStateChange: (e) => {
-            if (e.data === YT.PlayerState.ENDED) playNextSoon();
-          },
-          onError: () => playNextSoon()
-        }
-      });
-    }
-
-    function playNextNow() {
-      if (!nowIds.length) return;
-      nowIndex = (nowIndex + 1) % nowIds.length;
-      playerNow.loadVideoById(nowIds[nowIndex]);
-    }
-
-    function playNextSoon() {
-      if (!soonIds.length) return;
-      soonIndex = (soonIndex + 1) % soonIds.length;
-      playerSoon.loadVideoById(soonIds[soonIndex]);
-    }
-
-    // திரையில் எங்காவது ஒருமுறை கிளிக் செய்தால் Now Showing சத்தம் On ஆகும்
-    document.body.addEventListener("click", function () {
-      if (playerNow && typeof playerNow.unMute === "function") {
-        playerNow.unMute();
-        playerNow.setVolume(100);
-      }
-    });
-
-    // நேரடி கடிகாரம் & அட்டவணை புதுப்பித்தல்
     function updateClockAndSchedule() {
       const now = new Date();
       document.getElementById("liveClock").innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -399,6 +346,11 @@
     }
 
     // ஆரம்ப இயக்கம்
+    loadNowVideo();
+    setTimeout(loadSoonVideo, 1500); // 1.5 வினாடி இடைவெளியில் இரண்டாவது வீடியோ தொடங்கும்
+    setInterval(loadNowVideo, TRAILER_SWITCH_SECONDS * 1000);
+    setInterval(loadSoonVideo, TRAILER_SWITCH_SECONDS * 1000);
+
     updateClockAndSchedule();
     setInterval(updateClockAndSchedule, 10000);
   </script>
