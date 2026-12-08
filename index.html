@@ -80,7 +80,7 @@
       border: none;
     }
 
-    /* நடுப்பகுதி: தொடர்ந்து ஓடும் அறிவிப்புப் பட்டை (Scrolling Ticker) */
+    /* நடுப்பகுதி: மெதுவாகவும் இடைவெளியுடனும் ஓடும் அறிவிப்புப் பட்டை (Scrolling Ticker with Delay) */
     .ticker-bar {
       height: 46px;
       background: linear-gradient(90deg, #7f1d1d 0%, #b91c1c 50%, #7f1d1d 100%);
@@ -95,9 +95,10 @@
     }
 
     .ticker-track {
-      display: inline-flex;
+      display: inline-block;
       white-space: nowrap;
-      animation: scrollTicker 26s linear infinite;
+      padding-left: 100%;
+      animation: scrollTickerWithDelay 38s linear infinite;
     }
 
     .ticker-text {
@@ -106,13 +107,20 @@
       color: #fef08a;
       letter-spacing: 1.2px;
       text-transform: uppercase;
-      padding-right: 60px;
       text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.8);
     }
 
-    @keyframes scrollTicker {
-      0% { transform: translateX(0); }
-      100% { transform: translateX(-50%); }
+    /* 0% முதல் 80% வரை மெதுவாக ஓடும்; 80% முதல் 100% வரை இடைவெளி (Delay) விடும் */
+    @keyframes scrollTickerWithDelay {
+      0% {
+        transform: translateX(0%);
+      }
+      80% {
+        transform: translateX(-100%);
+      }
+      100% {
+        transform: translateX(-100%);
+      }
     }
 
     /* கீழ் பகுதி: Next Show விபரங்கள் */
@@ -244,7 +252,7 @@
     </div>
   </div>
 
-  <!-- நடுப்பகுதி: தொடர்ந்து ஓடும் அறிவிப்புப் பட்டை -->
+  <!-- நடுப்பகுதி: மெதுவாகவும் இடைவெளியுடனும் ஓடும் அறிவிப்புப் பட்டை -->
   <div class="ticker-bar">
     <div class="ticker-track" id="tickerTrack"></div>
   </div>
@@ -374,8 +382,7 @@
 
     function initTicker() {
       const track = document.getElementById("tickerTrack");
-      const repeated = Array(4).fill(`<span class="ticker-text">${tickerMessage}</span>`).join("");
-      track.innerHTML = repeated;
+      track.innerHTML = `<span class="ticker-text">${tickerMessage}</span>`;
     }
 
     function buildEmbedUrl(videoId) {
