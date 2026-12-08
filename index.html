@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cinema TV Display - Now Showing & Coming Soon</title>
+  <title>Cinema TV Display - Live Google Sheets Sync</title>
   <style>
     * {
       box-sizing: border-box;
@@ -111,12 +111,8 @@
     }
 
     @keyframes scrollTicker {
-      0% {
-        transform: translateX(0);
-      }
-      100% {
-        transform: translateX(-50%);
-      }
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
     }
 
     /* கீழ் பகுதி: Next Show விபரங்கள் */
@@ -229,7 +225,6 @@
 
   <!-- மேல் பகுதி: 2 கட்டங்கள் -->
   <div class="tv-main">
-    <!-- கட்டம் 1: Now Showing -->
     <div class="trailer-box">
       <div class="box-header now-header">
         <span>🎬 NOW SHOWING</span>
@@ -239,7 +234,6 @@
       </div>
     </div>
 
-    <!-- கட்டம் 2: Coming Soon -->
     <div class="trailer-box">
       <div class="box-header soon-header">
         <span>🔥 COMING SOON</span>
@@ -267,67 +261,35 @@
 
   <script>
     // =========================================================================
-    // 1. ஓடும் அறிவிப்பு வாசகம் (SCROLLING TICKER MESSAGE)
+    // GOOGLE SHEET ID (உங்கள் Sheet-உடன் இணைக்கப்பட்டுள்ளது)
     // =========================================================================
-    const TICKER_MESSAGE = "🎟️ DON'T WAIT! GRAB YOUR TICKETS & DELICIOUS SNACKS NOW — SKIP THE QUEUE AND ENJOY THE SHOW! 🍿🥤";
+    const SHEET_ID = "198aX9NWMzv2GsopvhFTJOUjCqCWZ5S00dnwYON_oY_w";
+    const MAX_VISIBLE_SHOWS = 3;
 
-    // =========================================================================
-    // 2. YOUTUBE TRAILERS SETTINGS
-    // =========================================================================
-    const NOW_SHOWING_LINKS = [
-      "https://youtu.be/aGSOpb_6kv8?si=-c8O_z5ygZ8pqMMU",
-      "https://youtu.be/mm55UVZ0AxM?si=CUzxKigPcUoRnji5",
-      "https://youtu.be/RpjvbsqyUUQ?si=--yGhy57h1gRnC5e",
-      "https://youtu.be/w_xelqOAdRk?si=ulXrlmlGbRJY9UjC"
-    ];
-
-    const COMING_SOON_LINKS = [
-      "https://youtu.be/ERn2EsJDe7w?si=UkCGzZlI5HQB4ovP",
-      "https://youtu.be/c1YVm3jHwGI?si=rbaOf1aIE29dCYyK",
-      "https://youtu.be/Wb8Tq_HD4E8?si=BCRq5XfLMfntx7xk"
-    ];
-
-    // ஒவ்வொரு டிரெய்லரும் எத்தனை வினாடிகள் ஓடிவிட்டு அடுத்த வீடியோவிற்கு மாற வேண்டும்?
-    // (உதாரணம்: 150 = 2 நிமிடம் 30 வினாடிகள்)
-    const TRAILER_SWITCH_SECONDS = 150;
-
-    // =========================================================================
-    // 3. அன்றைய தினத்திற்கான அனைத்து SHOW TIMES (24-Hour Format: "HH:MM")
-    // =========================================================================
-    const TODAY_SHOW_SCHEDULE = [
-      // 12:00 PM
+    // Fallback தரவுகள் (இணையம் மெதுவாக இருந்தால் பயன்படும்)
+    let tickerMessage = "🎟️ DON'T WAIT! GRAB YOUR TICKETS & DELICIOUS SNACKS NOW — SKIP THE QUEUE AND ENJOY THE SHOW! 🍿🥤";
+    let switchSeconds = 150;
+    let nowIds = ["aGSOpb_6kv8", "mm55UVZ0AxM", "RpjvbsqyUUQ", "w_xelqOAdRk"];
+    let soonIds = ["ERn2EsJDe7w", "c1YVm3jHwGI", "Wb8Tq_HD4E8"];
+    let todayShowSchedule = [
       { time: "12:00", title: "HELLO KADHAL" },
       { time: "12:00", title: "TRAIN" },
       { time: "12:00", title: "DELIVERY BOY" },
-
-      // 03:00 PM
       { time: "15:00", title: "HELLO KADHAL" },
       { time: "15:00", title: "TRAIN" },
       { time: "15:00", title: "APPA KUTTY" },
-
-      // 06:00 PM
       { time: "18:00", title: "TRAIN" },
       { time: "18:00", title: "APPA KUTTY" },
       { time: "18:00", title: "HELLO KADHAL" },
-
-      // 09:00 PM
       { time: "21:00", title: "APPA KUTTY" },
       { time: "21:00", title: "OM" },
-
-      // 09:15 PM
       { time: "21:15", title: "TRAIN" }
     ];
 
-    const MAX_VISIBLE_SHOWS = 3;
-
-    // =========================================================================
-    // Auto Logic (மாற்றத் தேவையில்லை)
-    // =========================================================================
-    function initTicker() {
-      const track = document.getElementById("tickerTrack");
-      const repeated = Array(4).fill(`<span class="ticker-text">${TICKER_MESSAGE}</span>`).join("");
-      track.innerHTML = repeated;
-    }
+    let nowIndex = 0;
+    let soonIndex = 0;
+    let nowTimer = null;
+    let soonTimer = null;
 
     function extractVideoID(url) {
       if (!url) return null;
@@ -339,11 +301,82 @@
       return null;
     }
 
-    const nowIds = NOW_SHOWING_LINKS.map(extractVideoID).filter(Boolean);
-    const soonIds = COMING_SOON_LINKS.map(extractVideoID).filter(Boolean);
+    // Google Visualization JSON API மூலம் Sheet தாள்களைப் படித்தல்
+    async function fetchSheetTab(sheetName) {
+      const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}&t=${Date.now()}`;
+      const res = await fetch(url);
+      const text = await res.text();
+      const jsonStr = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
+      const data = JSON.parse(jsonStr);
+      return data.table.rows || [];
+    }
 
-    let nowIndex = 0;
-    let soonIndex = 0;
+    async function syncFromGoogleSheets() {
+      try {
+        // 1. Showtimes தாளிலிருந்து நேரங்களை எடுத்தல்
+        const showRows = await fetchSheetTab("Showtimes");
+        const parsedShows = [];
+        showRows.forEach(row => {
+          const timeCell = row.c && row.c[0] ? (row.c[0].f || row.c[0].v || "") : "";
+          const titleCell = row.c && row.c[1] ? (row.c[1].v || "") : "";
+          const timeStr = String(timeCell).trim();
+          const titleStr = String(titleCell).trim();
+          if (timeStr && titleStr && timeStr.toLowerCase() !== "time" && timeStr.includes(":")) {
+            const parts = timeStr.split(":");
+            const hh = String(parseInt(parts[0], 10)).padStart(2, "0");
+            const mm = String(parseInt(parts[1], 10)).padStart(2, "0");
+            parsedShows.push({ time: `${hh}:${mm}`, title: titleStr });
+          }
+        });
+        if (parsedShows.length > 0) {
+          todayShowSchedule = parsedShows;
+        }
+
+        // 2. Trailers தாளிலிருந்து YouTube லிங்குகளை எடுத்தல்
+        const trailerRows = await fetchSheetTab("Trailers");
+        const newNow = [];
+        const newSoon = [];
+        trailerRows.forEach(row => {
+          const cat = row.c && row.c[0] ? String(row.c[0].v || "").trim().toLowerCase() : "";
+          const link = row.c && row.c[1] ? String(row.c[1].v || "").trim() : "";
+          const vid = extractVideoID(link);
+          if (vid) {
+            if (cat.includes("now")) newNow.push(vid);
+            else if (cat.includes("soon")) newSoon.push(vid);
+          }
+        });
+        if (newNow.length > 0) nowIds = newNow;
+        if (newSoon.length > 0) soonIds = newSoon;
+
+        // 3. Settings தாளிலிருந்து வாசகம் & வினாடிகளை எடுத்தல்
+        const settingRows = await fetchSheetTab("Settings");
+        settingRows.forEach(row => {
+          const key = row.c && row.c[0] ? String(row.c[0].v || "").trim().toLowerCase() : "";
+          const val = row.c && row.c[1] ? String(row.c[1].v || "").trim() : "";
+          if (key.includes("ticker") && val && val !== tickerMessage) {
+            tickerMessage = val;
+            initTicker();
+          }
+          if (key.includes("switch") && !isNaN(parseInt(val, 10))) {
+            const sec = parseInt(val, 10);
+            if (sec >= 15 && sec !== switchSeconds) {
+              switchSeconds = sec;
+              restartTrailerTimers();
+            }
+          }
+        });
+
+        updateNextShows();
+      } catch (err) {
+        console.warn("Google Sheet sync skipped:", err);
+      }
+    }
+
+    function initTicker() {
+      const track = document.getElementById("tickerTrack");
+      const repeated = Array(4).fill(`<span class="ticker-text">${tickerMessage}</span>`).join("");
+      track.innerHTML = repeated;
+    }
 
     function buildEmbedUrl(videoId) {
       return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&loop=1&playlist=${videoId}`;
@@ -351,17 +384,25 @@
 
     function loadNowVideo() {
       if (!nowIds.length) return;
+      if (nowIndex >= nowIds.length) nowIndex = 0;
       document.getElementById("frameNow").src = buildEmbedUrl(nowIds[nowIndex]);
       nowIndex = (nowIndex + 1) % nowIds.length;
     }
 
     function loadSoonVideo() {
       if (!soonIds.length) return;
+      if (soonIndex >= soonIds.length) soonIndex = 0;
       document.getElementById("frameSoon").src = buildEmbedUrl(soonIds[soonIndex]);
       soonIndex = (soonIndex + 1) % soonIds.length;
     }
 
-    // 24-Hour நேரத்தை 12-Hour AM/PM ஆக மாற்றும் Function
+    function restartTrailerTimers() {
+      if (nowTimer) clearInterval(nowTimer);
+      if (soonTimer) clearInterval(soonTimer);
+      nowTimer = setInterval(loadNowVideo, switchSeconds * 1000);
+      soonTimer = setInterval(loadSoonVideo, switchSeconds * 1000);
+    }
+
     function formatTo12Hour(time24) {
       const [hStr, mStr] = time24.split(":");
       let hours = parseInt(hStr, 10);
@@ -370,12 +411,11 @@
       return `${String(hours).padStart(2, "0")}:${mStr} ${ampm}`;
     }
 
-    // தற்போதைய நேரத்திற்கு அடுத்து வரும் காட்சிகளை மட்டும் வடிகட்டி காட்டுதல்
     function updateNextShows() {
       const now = new Date();
       const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
-      const upcomingShows = TODAY_SHOW_SCHEDULE
+      const upcomingShows = todayShowSchedule
         .map(show => {
           const [h, m] = show.time.split(":").map(Number);
           return { ...show, totalMinutes: h * 60 + m };
@@ -420,13 +460,16 @@
 
     // ஆரம்ப இயக்கம்
     initTicker();
-    loadNowVideo();
-    setTimeout(loadSoonVideo, 1500);
-    setInterval(loadNowVideo, TRAILER_SWITCH_SECONDS * 1000);
-    setInterval(loadSoonVideo, TRAILER_SWITCH_SECONDS * 1000);
-
     updateClockAndSchedule();
+
+    syncFromGoogleSheets().then(() => {
+      loadNowVideo();
+      setTimeout(loadSoonVideo, 1500);
+      restartTrailerTimers();
+    });
+
     setInterval(updateClockAndSchedule, 10000);
+    setInterval(syncFromGoogleSheets, 60000);
   </script>
 </body>
 </html>
