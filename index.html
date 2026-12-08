@@ -28,8 +28,8 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 16px;
-      padding: 16px 16px 10px 16px;
-      height: calc(100vh - 135px);
+      padding: 14px 16px 8px 16px;
+      min-height: 0;
     }
 
     .trailer-box {
@@ -44,7 +44,7 @@
     }
 
     .box-header {
-      padding: 12px 18px;
+      padding: 10px 18px;
       font-size: 1.55rem;
       font-weight: 800;
       letter-spacing: 1.5px;
@@ -80,11 +80,49 @@
       border: none;
     }
 
+    /* நடுப்பகுதி: தொடர்ந்து ஓடும் அறிவிப்புப் பட்டை (Scrolling Ticker) */
+    .ticker-bar {
+      height: 46px;
+      background: linear-gradient(90deg, #7f1d1d 0%, #b91c1c 50%, #7f1d1d 100%);
+      border-top: 2px solid #facc15;
+      border-bottom: 2px solid #facc15;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      white-space: nowrap;
+      position: relative;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.7);
+    }
+
+    .ticker-track {
+      display: inline-flex;
+      white-space: nowrap;
+      animation: scrollTicker 26s linear infinite;
+    }
+
+    .ticker-text {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #fef08a;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      padding-right: 60px;
+      text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.8);
+    }
+
+    @keyframes scrollTicker {
+      0% {
+        transform: translateX(0);
+      }
+      100% {
+        transform: translateX(-50%);
+      }
+    }
+
     /* கீழ் பகுதி: Next Show விபரங்கள் */
     .next-show-bar {
-      height: 130px;
+      height: 125px;
       background: linear-gradient(180deg, #161b29 0%, #090b10 100%);
-      border-top: 3px solid #eab308;
       padding: 12px 24px;
       display: flex;
       align-items: center;
@@ -148,10 +186,23 @@
     }
 
     .no-shows-msg {
-      font-size: 1.4rem;
-      color: #94a3b8;
-      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
       padding-left: 10px;
+    }
+
+    .no-shows-ta {
+      font-size: 1.35rem;
+      color: #facc15;
+      font-weight: 700;
+    }
+
+    .no-shows-en {
+      font-size: 1.15rem;
+      color: #cbd5e1;
+      font-weight: 600;
+      letter-spacing: 0.5px;
     }
 
     .clock-box {
@@ -199,6 +250,11 @@
     </div>
   </div>
 
+  <!-- நடுப்பகுதி: தொடர்ந்து ஓடும் அறிவிப்புப் பட்டை -->
+  <div class="ticker-bar">
+    <div class="ticker-track" id="tickerTrack"></div>
+  </div>
+
   <!-- கீழ் பகுதி: Next Show Title & Time -->
   <div class="next-show-bar">
     <div class="next-label">NEXT<br>SHOW</div>
@@ -211,7 +267,12 @@
 
   <script>
     // =========================================================================
-    // 1. YOUTUBE TRAILERS SETTINGS
+    // 1. ஓடும் அறிவிப்பு வாசகம் (SCROLLING TICKER MESSAGE)
+    // =========================================================================
+    const TICKER_MESSAGE = "🎟️ DON'T WAIT! GRAB YOUR TICKETS & DELICIOUS SNACKS NOW — SKIP THE QUEUE AND ENJOY THE SHOW! 🍿🥤";
+
+    // =========================================================================
+    // 2. YOUTUBE TRAILERS SETTINGS
     // =========================================================================
     const NOW_SHOWING_LINKS = [
       "https://youtu.be/aGSOpb_6kv8?si=-c8O_z5ygZ8pqMMU",
@@ -231,7 +292,7 @@
     const TRAILER_SWITCH_SECONDS = 150;
 
     // =========================================================================
-    // 2. அன்றைய தினத்திற்கான அனைத்து SHOW TIMES (24-Hour Format: "HH:MM")
+    // 3. அன்றைய தினத்திற்கான அனைத்து SHOW TIMES (24-Hour Format: "HH:MM")
     // =========================================================================
     const TODAY_SHOW_SCHEDULE = [
       // 12:00 PM
@@ -262,6 +323,12 @@
     // =========================================================================
     // Auto Logic (மாற்றத் தேவையில்லை)
     // =========================================================================
+    function initTicker() {
+      const track = document.getElementById("tickerTrack");
+      const repeated = Array(4).fill(`<span class="ticker-text">${TICKER_MESSAGE}</span>`).join("");
+      track.innerHTML = repeated;
+    }
+
     function extractVideoID(url) {
       if (!url) return null;
       url = url.trim();
@@ -321,7 +388,12 @@
       container.innerHTML = "";
 
       if (upcomingShows.length === 0) {
-        container.innerHTML = `<div class="no-shows-msg">இன்றைய காட்சிகள் அனைத்தும் நிறைவடைந்தன</div>`;
+        container.innerHTML = `
+          <div class="no-shows-msg">
+            <div class="no-shows-ta">இன்றைய காட்சிகள் அனைத்தும் நிறைவடைந்தன. நாளை சந்திப்போம்!</div>
+            <div class="no-shows-en">ALL SHOWS FOR TODAY HAVE ENDED. SEE YOU TOMORROW!</div>
+          </div>
+        `;
         return;
       }
 
@@ -347,8 +419,9 @@
     }
 
     // ஆரம்ப இயக்கம்
+    initTicker();
     loadNowVideo();
-    setTimeout(loadSoonVideo, 1500); // 1.5 வினாடி இடைவெளியில் இரண்டாவது வீடியோ தொடங்கும்
+    setTimeout(loadSoonVideo, 1500);
     setInterval(loadNowVideo, TRAILER_SWITCH_SECONDS * 1000);
     setInterval(loadSoonVideo, TRAILER_SWITCH_SECONDS * 1000);
 
