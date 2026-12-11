@@ -80,18 +80,18 @@
       border: none;
     }
 
-    /* நடுப்பகுதி: மெதுவாகவும் இடைவெளியுடனும் ஓடும் அறிவிப்புப் பட்டை */
+    /* நடுப்பகுதி: பெரிதாக்கப்பட்ட சிகப்புப் பட்டை & பெரிய எழுத்துக்கள் */
     .ticker-bar {
-      height: 46px;
+      height: 64px;
       background: linear-gradient(90deg, #7f1d1d 0%, #b91c1c 50%, #7f1d1d 100%);
-      border-top: 2px solid #facc15;
-      border-bottom: 2px solid #facc15;
+      border-top: 3px solid #facc15;
+      border-bottom: 3px solid #facc15;
       display: flex;
       align-items: center;
       overflow: hidden;
       white-space: nowrap;
       position: relative;
-      box-shadow: 0 0 15px rgba(0, 0, 0, 0.7);
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.75);
     }
 
     .ticker-track {
@@ -100,18 +100,18 @@
       padding-left: 100%;
     }
 
-    /* 0% முதல் 82% வரை மெதுவாக ஓடும்; 82% முதல் 100% வரை (சுமார் 5 வினாடிகள்) இடைவெளி விடும் */
+    /* 0% முதல் 82% வரை மெதுவாக ஓடும்; 82% முதல் 100% வரை (சுமார் 6 வினாடிகள்) இடைவெளி விடும் */
     .ticker-track.run-ticker {
       animation: scrollTickerWithDelay 32s linear forwards;
     }
 
     .ticker-text {
-      font-size: 1.25rem;
-      font-weight: 800;
+      font-size: 1.75rem;
+      font-weight: 900;
       color: #fef08a;
-      letter-spacing: 1.2px;
+      letter-spacing: 1.5px;
       text-transform: uppercase;
-      text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.8);
+      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.9);
     }
 
     @keyframes scrollTickerWithDelay {
@@ -255,7 +255,7 @@
     </div>
   </div>
 
-  <!-- நடுப்பகுதி: மெதுவாகவும் இடைவெளியுடனும் ஓடும் அறிவிப்புப் பட்டை -->
+  <!-- நடுப்பகுதி: பெரிதாக்கப்பட்ட சிகப்புப் பட்டை -->
   <div class="ticker-bar">
     <div class="ticker-track" id="tickerTrack"></div>
   </div>
@@ -358,7 +358,6 @@
         const settingTable = await fetchSheetTab("Settings");
         const newTickers = [];
 
-        // ஒருவேளை முதல் வரிசை header label-க்குள் சென்றிருந்தாலும் அதையும் சரிபார்க்கும்
         if (settingTable.cols && settingTable.cols.length >= 2) {
           const col0Label = String(settingTable.cols[0].label || "").trim().toLowerCase();
           const col1Label = String(settingTable.cols[1].label || "").trim();
@@ -426,10 +425,9 @@
       const msg = tickerMessages[tickerIndex];
       tickerIndex = (tickerIndex + 1) % tickerMessages.length;
 
-      // பழைய animation-ஐ நிறுத்தி புதிய வாசகத்தைத் தொடங்குதல்
       track.classList.remove("run-ticker");
       track.innerHTML = `<span class="ticker-text">${msg}</span>`;
-      void track.offsetWidth; // Reflow trigger
+      void track.offsetWidth;
       track.classList.add("run-ticker");
     }
 
