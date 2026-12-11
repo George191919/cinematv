@@ -80,7 +80,7 @@
       border: none;
     }
 
-    /* நடுப்பகுதி: மெதுவாகவும் இடைவெளியுடனும் ஓடும் அறிவிப்புப் பட்டை (Scrolling Ticker with Delay) */
+    /* நடுப்பகுதி: மெதுவாகவும் இடைவெளியுடனும் ஓடும் அறிவிப்புப் பட்டை */
     .ticker-bar {
       height: 46px;
       background: linear-gradient(90deg, #7f1d1d 0%, #b91c1c 50%, #7f1d1d 100%);
@@ -98,7 +98,7 @@
       display: inline-block;
       white-space: nowrap;
       padding-left: 100%;
-      animation: scrollTickerWithDelay 38s linear infinite;
+      will-change: transform;
     }
 
     .ticker-text {
@@ -110,16 +110,12 @@
       text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.8);
     }
 
-    /* 0% முதல் 80% வரை மெதுவாக ஓடும்; 80% முதல் 100% வரை இடைவெளி (Delay) விடும் */
-    @keyframes scrollTickerWithDelay {
+    @keyframes scrollSingleMessage {
       0% {
-        transform: translateX(0%);
-      }
-      80% {
-        transform: translateX(-100%);
+        transform: translateX(0);
       }
       100% {
-        transform: translateX(-100%);
+        transform: translateX(var(--scroll-end, -100%));
       }
     }
 
@@ -274,8 +270,17 @@
     const SHEET_ID = "198aX9NWMzv2GsopvhFTJOUjCqCWZ5S00dnwYON_oY_w";
     const MAX_VISIBLE_SHOWS = 3;
 
-    // Fallback தரவுகள் (இணையம் மெதுவாக இருந்தால் பயன்படும்)
-    let tickerMessage = "🎟️ DON'T WAIT! GRAB YOUR TICKETS & DELICIOUS SNACKS NOW — SKIP THE QUEUE AND ENJOY THE SHOW! 🍿🥤";
+    // ஒவ்வொரு வாசகமும் முடிந்த பிறகு எத்தனை வினாடிகள் இடைவெளி (Delay) விட வேண்டும்
+    const TICKER_DELAY_SECONDS = 5;
+    // வாசகம் நகரும் வேகம் (வினாடிக்கு எத்தனை பிக்சல்கள் - குறைந்த எண் = மெதுவாக ஓடும்)
+    const TICKER_PIXELS_PER_SEC = 75;
+
+    // Sheet-ல் எழுதப்பட்ட வாசகங்கள் மட்டும் இதில் சேரும்
+    let tickerMessages = [];
+    let tickerIndex = 0;
+    let tickerTimeout = null;
+    let isTickerRunning = false;
+
     let switchSeconds = 150;
     let nowIds = ["aGSOpb_6kv8", "mm55UVZ0AxM", "RpjvbsqyUUQ", "w_xelqOAdRk"];
     let soonIds = ["ERn2EsJDe7w", "c1YVm3jHwGI", "Wb8Tq_HD4E8"];
@@ -356,14 +361,14 @@
         if (newNow.length > 0) nowIds = newNow;
         if (newSoon.length > 0) soonIds = newSoon;
 
-        // 3. Settings தாளிலிருந்து வாசகம் & வினாடிகளை எடுத்தல்
+        // 3. Settings தாளிலிருந்து எழுதப்பட்ட Ticker வாசகங்களை மட்டும் எடுத்தல்
         const settingRows = await fetchSheetTab("Settings");
+        const newTickers = [];
         settingRows.forEach(row => {
           const key = row.c && row.c[0] ? String(row.c[0].v || "").trim().toLowerCase() : "";
           const val = row.c && row.c[1] ? String(row.c[1].v || "").trim() : "";
-          if (key.includes("ticker") && val && val !== tickerMessage) {
-            tickerMessage = val;
-            initTicker();
+          if (key.includes("ticker") && val !== "") {
+            newTickers.push(val);
           }
           if (key.includes("switch") && !isNaN(parseInt(val, 10))) {
             const sec = parseInt(val, 10);
@@ -374,15 +379,63 @@
           }
         });
 
+        const changed = JSON.stringify(newTickers) !== JSON.stringify(tickerMessages);
+        tickerMessages = newTickers;
+
+        if (tickerMessages.length === 0) {
+          stopTicker();
+        } else if (changed || !isTickerRunning) {
+          tickerIndex = 0;
+          playNextTickerMessage();
+        }
+
         updateNextShows();
       } catch (err) {
         console.warn("Google Sheet sync skipped:", err);
       }
     }
 
-    function initTicker() {
+    function stopTicker() {
+      if (tickerTimeout) clearTimeout(tickerTimeout);
+      isTickerRunning = false;
       const track = document.getElementById("tickerTrack");
-      track.innerHTML = `<span class="ticker-text">${tickerMessage}</span>`;
+      track.style.animation = "none";
+      track.innerHTML = "";
+    }
+
+    // எழுதப்பட்ட ஒவ்வொரு வாசகத்தையும் முழுமையாக ஓடவிட்டு, Delay உடன் அடுத்த வாசகத்திற்குச் செல்லுதல்
+    function playNextTickerMessage() {
+      if (tickerTimeout) clearTimeout(tickerTimeout);
+      if (!tickerMessages.length) {
+        stopTicker();
+        return;
+      }
+
+      isTickerRunning = true;
+      if (tickerIndex >= tickerMessages.length) tickerIndex = 0;
+
+      const msg = tickerMessages[tickerIndex];
+      tickerIndex = (tickerIndex + 1) % tickerMessages.length;
+
+      const track = document.getElementById("tickerTrack");
+      track.style.animation = "none";
+      track.innerHTML = `<span class="ticker-text">${msg}</span>`;
+
+      requestAnimationFrame(() => {
+        const textSpan = track.querySelector(".ticker-text");
+        const textWidth = textSpan ? textSpan.offsetWidth : 800;
+        const screenWidth = window.innerWidth;
+        const totalDistance = screenWidth + textWidth + 60;
+        const durationSec = Math.max(12, totalDistance / TICKER_PIXELS_PER_SEC);
+
+        track.style.setProperty("--scroll-end", `-${totalDistance}px`);
+        void track.offsetWidth;
+        track.style.animation = `scrollSingleMessage ${durationSec}s linear forwards`;
+
+        tickerTimeout = setTimeout(() => {
+          playNextTickerMessage();
+        }, (durationSec + TICKER_DELAY_SECONDS) * 1000);
+      });
     }
 
     function buildEmbedUrl(videoId) {
@@ -466,7 +519,6 @@
     }
 
     // ஆரம்ப இயக்கம்
-    initTicker();
     updateClockAndSchedule();
 
     syncFromGoogleSheets().then(() => {
