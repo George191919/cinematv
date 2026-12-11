@@ -98,7 +98,11 @@
       display: inline-block;
       white-space: nowrap;
       padding-left: 100%;
-      will-change: transform;
+    }
+
+    /* 0% முதல் 82% வரை மெதுவாக ஓடும்; 82% முதல் 100% வரை (சுமார் 5 வினாடிகள்) இடைவெளி விடும் */
+    .ticker-track.run-ticker {
+      animation: scrollTickerWithDelay 32s linear forwards;
     }
 
     .ticker-text {
@@ -110,12 +114,15 @@
       text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.8);
     }
 
-    @keyframes scrollSingleMessage {
+    @keyframes scrollTickerWithDelay {
       0% {
-        transform: translateX(0);
+        transform: translateX(0%);
+      }
+      82% {
+        transform: translateX(-100%);
       }
       100% {
-        transform: translateX(var(--scroll-end, -100%));
+        transform: translateX(-100%);
       }
     }
 
@@ -265,37 +272,25 @@
 
   <script>
     // =========================================================================
-    // GOOGLE SHEET ID (உங்கள் Sheet-உடன் இணைக்கப்பட்டுள்ளது)
+    // GOOGLE SHEET ID
     // =========================================================================
     const SHEET_ID = "198aX9NWMzv2GsopvhFTJOUjCqCWZ5S00dnwYON_oY_w";
     const MAX_VISIBLE_SHOWS = 3;
 
-    // ஒவ்வொரு வாசகமும் முடிந்த பிறகு எத்தனை வினாடிகள் இடைவெளி (Delay) விட வேண்டும்
-    const TICKER_DELAY_SECONDS = 5;
-    // வாசகம் நகரும் வேகம் (வினாடிக்கு எத்தனை பிக்சல்கள் - குறைந்த எண் = மெதுவாக ஓடும்)
-    const TICKER_PIXELS_PER_SEC = 75;
+    // ஒவ்வொரு வாசகமும் (26 வினாடி ஓட்டம் + 6 வினாடி Delay = மொத்தம் 32 வினாடிகள்)
+    const TICKER_CYCLE_MS = 32000;
 
     let tickerMessages = [];
     let tickerIndex = 0;
-    let tickerTimeout = null;
-    let isTickerRunning = false;
+    let tickerLoopTimer = null;
 
     let switchSeconds = 150;
     let nowIds = ["aGSOpb_6kv8", "mm55UVZ0AxM", "RpjvbsqyUUQ", "w_xelqOAdRk"];
     let soonIds = ["ERn2EsJDe7w", "c1YVm3jHwGI", "Wb8Tq_HD4E8"];
     let todayShowSchedule = [
-      { time: "12:00", title: "HELLO KADHAL" },
+      { time: "12:00", title: "APPA KUTTY" },
       { time: "12:00", title: "TRAIN" },
-      { time: "12:00", title: "DELIVERY BOY" },
-      { time: "15:00", title: "HELLO KADHAL" },
-      { time: "15:00", title: "TRAIN" },
-      { time: "15:00", title: "APPA KUTTY" },
-      { time: "18:00", title: "TRAIN" },
-      { time: "18:00", title: "APPA KUTTY" },
-      { time: "18:00", title: "HELLO KADHAL" },
-      { time: "21:00", title: "APPA KUTTY" },
-      { time: "21:00", title: "OM" },
-      { time: "21:15", title: "TRAIN" }
+      { time: "12:00", title: "RAJAKKAL" }
     ];
 
     let nowIndex = 0;
@@ -314,20 +309,20 @@
     }
 
     async function fetchSheetTab(sheetName) {
-      const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}&t=${Date.now()}`;
+      const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(sheetName)}&t=${Date.now()}`;
       const res = await fetch(url);
       const text = await res.text();
       const jsonStr = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
       const data = JSON.parse(jsonStr);
-      return data.table.rows || [];
+      return data.table || { cols: [], rows: [] };
     }
 
     async function syncFromGoogleSheets() {
       try {
         // 1. Showtimes
-        const showRows = await fetchSheetTab("Showtimes");
+        const showTable = await fetchSheetTab("Showtimes");
         const parsedShows = [];
-        showRows.forEach(row => {
+        (showTable.rows || []).forEach(row => {
           const timeCell = row.c && row.c[0] ? (row.c[0].f || row.c[0].v || "") : "";
           const titleCell = row.c && row.c[1] ? (row.c[1].v || "") : "";
           const timeStr = String(timeCell).trim();
@@ -344,10 +339,10 @@
         }
 
         // 2. Trailers
-        const trailerRows = await fetchSheetTab("Trailers");
+        const trailerTable = await fetchSheetTab("Trailers");
         const newNow = [];
         const newSoon = [];
-        trailerRows.forEach(row => {
+        (trailerTable.rows || []).forEach(row => {
           const cat = row.c && row.c[0] ? String(row.c[0].v || "").trim().toLowerCase() : "";
           const link = row.c && row.c[1] ? String(row.c[1].v || "").trim() : "";
           const vid = extractVideoID(link);
@@ -359,10 +354,20 @@
         if (newNow.length > 0) nowIds = newNow;
         if (newSoon.length > 0) soonIds = newSoon;
 
-        // 3. Settings (எழுதிய வாசகங்கள் மட்டும் வரும்படி மேம்படுத்தப்பட்டது)
-        const settingRows = await fetchSheetTab("Settings");
+        // 3. Settings (Ticker Message 1, 2, 3... எழுதியவை மட்டும் வரும்)
+        const settingTable = await fetchSheetTab("Settings");
         const newTickers = [];
-        settingRows.forEach(row => {
+
+        // ஒருவேளை முதல் வரிசை header label-க்குள் சென்றிருந்தாலும் அதையும் சரிபார்க்கும்
+        if (settingTable.cols && settingTable.cols.length >= 2) {
+          const col0Label = String(settingTable.cols[0].label || "").trim().toLowerCase();
+          const col1Label = String(settingTable.cols[1].label || "").trim();
+          if (col0Label.includes("ticker") && col1Label !== "" && col1Label.toLowerCase() !== "value") {
+            newTickers.push(col1Label);
+          }
+        }
+
+        (settingTable.rows || []).forEach(row => {
           if (!row.c) return;
           const cell0 = row.c[0] ? String(row.c[0].f || row.c[0].v || "").trim() : "";
           const cell1 = row.c[1] ? String(row.c[1].f || row.c[1].v || "").trim() : "";
@@ -387,9 +392,9 @@
 
         if (tickerMessages.length === 0) {
           stopTicker();
-        } else if (changed || !isTickerRunning) {
+        } else if (changed || !tickerLoopTimer) {
           tickerIndex = 0;
-          playNextTickerMessage();
+          startTickerCycle();
         }
 
         updateNextShows();
@@ -399,47 +404,39 @@
     }
 
     function stopTicker() {
-      if (tickerTimeout) clearTimeout(tickerTimeout);
-      isTickerRunning = false;
+      if (tickerLoopTimer) {
+        clearInterval(tickerLoopTimer);
+        tickerLoopTimer = null;
+      }
       const track = document.getElementById("tickerTrack");
       if (track) {
-        track.style.animation = "none";
+        track.classList.remove("run-ticker");
         track.innerHTML = "";
       }
     }
 
-    function playNextTickerMessage() {
-      if (tickerTimeout) clearTimeout(tickerTimeout);
-      if (!tickerMessages.length) {
+    function showNextTickerMessage() {
+      const track = document.getElementById("tickerTrack");
+      if (!track || !tickerMessages.length) {
         stopTicker();
         return;
       }
 
-      isTickerRunning = true;
       if (tickerIndex >= tickerMessages.length) tickerIndex = 0;
-
       const msg = tickerMessages[tickerIndex];
       tickerIndex = (tickerIndex + 1) % tickerMessages.length;
 
-      const track = document.getElementById("tickerTrack");
-      track.style.animation = "none";
-      track.style.transform = "translateX(0px)";
+      // பழைய animation-ஐ நிறுத்தி புதிய வாசகத்தைத் தொடங்குதல்
+      track.classList.remove("run-ticker");
       track.innerHTML = `<span class="ticker-text">${msg}</span>`;
+      void track.offsetWidth; // Reflow trigger
+      track.classList.add("run-ticker");
+    }
 
-      setTimeout(() => {
-        const textSpan = track.querySelector(".ticker-text");
-        const textWidth = textSpan ? textSpan.offsetWidth : 900;
-        const screenWidth = window.innerWidth || 1280;
-        const totalDistance = screenWidth + textWidth + 80;
-        const durationSec = Math.max(12, totalDistance / TICKER_PIXELS_PER_SEC);
-
-        track.style.setProperty("--scroll-end", `-${totalDistance}px`);
-        track.style.animation = `scrollSingleMessage ${durationSec}s linear forwards`;
-
-        tickerTimeout = setTimeout(() => {
-          playNextTickerMessage();
-        }, (durationSec + TICKER_DELAY_SECONDS) * 1000);
-      }, 100);
+    function startTickerCycle() {
+      if (tickerLoopTimer) clearInterval(tickerLoopTimer);
+      showNextTickerMessage();
+      tickerLoopTimer = setInterval(showNextTickerMessage, TICKER_CYCLE_MS);
     }
 
     function buildEmbedUrl(videoId) {
