@@ -126,35 +126,36 @@
       }
     }
 
-    /* கீழ் பகுதி: Next Show விபரங்கள் */
+    /* கீழ் பகுதி: Next Show விபரங்கள் (4 கட்டங்களுக்கு ஏற்ப சீரமைக்கப்பட்டுள்ளது) */
     .next-show-bar {
       height: 125px;
       background: linear-gradient(180deg, #161b29 0%, #090b10 100%);
-      padding: 12px 24px;
+      padding: 12px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 20px;
+      gap: 14px;
     }
 
     .next-label {
       background: #eab308;
       color: #000;
       font-weight: 900;
-      font-size: 1.35rem;
-      padding: 14px 20px;
+      font-size: 1.3rem;
+      padding: 14px 18px;
       border-radius: 8px;
       text-transform: uppercase;
       letter-spacing: 1px;
       text-align: center;
       line-height: 1.2;
       box-shadow: 0 0 15px rgba(234, 179, 8, 0.4);
+      flex-shrink: 0;
     }
 
     .shows-container {
       flex: 1;
       display: flex;
-      gap: 16px;
+      gap: 12px;
       overflow: hidden;
       align-items: center;
     }
@@ -162,11 +163,10 @@
     .show-card {
       background: #1e2536;
       border-left: 6px solid #ef4444;
-      padding: 12px 20px;
+      padding: 12px 14px;
       border-radius: 8px;
       flex: 1;
-      min-width: 220px;
-      max-width: 380px;
+      min-width: 0;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
     }
 
@@ -176,7 +176,7 @@
     }
 
     .show-title {
-      font-size: 1.4rem;
+      font-size: 1.3rem;
       font-weight: 800;
       color: #ffffff;
       margin-bottom: 5px;
@@ -187,7 +187,7 @@
     }
 
     .show-time {
-      font-size: 1.2rem;
+      font-size: 1.15rem;
       font-weight: 700;
       color: #facc15;
     }
@@ -214,19 +214,20 @@
 
     .clock-box {
       text-align: right;
-      min-width: 170px;
+      min-width: 165px;
       border-left: 1px solid #334155;
-      padding-left: 18px;
+      padding-left: 14px;
+      flex-shrink: 0;
     }
 
     .clock-time {
-      font-size: 1.9rem;
+      font-size: 1.85rem;
       font-weight: 800;
       color: #38bdf8;
     }
 
     .clock-date {
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       color: #94a3b8;
       margin-top: 2px;
     }
@@ -260,7 +261,7 @@
     <div class="ticker-track" id="tickerTrack"></div>
   </div>
 
-  <!-- கீழ் பகுதி: Next Show Title & Time -->
+  <!-- கீழ் பகுதி: Next Show Title & Time (4 காட்சிகள்) -->
   <div class="next-show-bar">
     <div class="next-label">NEXT<br>SHOW</div>
     <div class="shows-container" id="showsContainer"></div>
@@ -275,7 +276,7 @@
     // GOOGLE SHEET ID
     // =========================================================================
     const SHEET_ID = "198aX9NWMzv2GsopvhFTJOUjCqCWZ5S00dnwYON_oY_w";
-    const MAX_VISIBLE_SHOWS = 3;
+    const MAX_VISIBLE_SHOWS = 4;
 
     // ஒவ்வொரு வாசகமும் (26 வினாடி ஓட்டம் + 6 வினாடி Delay = மொத்தம் 32 வினாடிகள்)
     const TICKER_CYCLE_MS = 32000;
@@ -290,7 +291,8 @@
     let todayShowSchedule = [
       { time: "12:00", title: "APPA KUTTY" },
       { time: "12:00", title: "TRAIN" },
-      { time: "12:00", title: "RAJAKKAL" }
+      { time: "12:00", title: "RAJAKKAL" },
+      { time: "15:00", title: "OM" }
     ];
 
     let nowIndex = 0;
