@@ -292,7 +292,7 @@
       { time: "12:00", title: "APPA KUTTY" },
       { time: "12:00", title: "TRAIN" },
       { time: "12:00", title: "RAJAKKAL" },
-      { time: "15:00", title: "OM" }
+      { time: "00:05", title: "MIDNIGHT SHOW" }
     ];
 
     let nowIndex = 0;
@@ -307,6 +307,38 @@
       const match = url.match(regExp);
       if (match && match[1]) return match[1];
       if (url.length === 11) return url;
+      return null;
+    }
+
+    // Google Sheet-ல் 00:05, 12:05 AM, அல்லது Date(1899,11,30,0,5,0) என எப்படி வந்தாலும் 24-மணி நேர வடிவிற்கு மாற்றும்
+    function normalizeSheetTime(rawCell) {
+      if (!rawCell) return null;
+      const str = String(rawCell.f || rawCell.v || "").trim();
+      if (!str || str.toLowerCase() === "time") return null;
+
+      // 1. Google Sheets Date(...) வடிவம்
+      const dateMatch = str.match(/Date\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*(\d+)\s*,\s*(\d+)/i);
+      if (dateMatch) {
+        const hh = String(parseInt(dateMatch[1], 10)).padStart(2, "0");
+        const mm = String(parseInt(dateMatch[2], 10)).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+
+      // 2. சாதாரண நேரம் (00:05, 12:05:00 AM, 12:05 AM, 21:30 போன்றவை)
+      const timeMatch = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
+      if (timeMatch) {
+        let hh = parseInt(timeMatch[1], 10);
+        const mm = String(parseInt(timeMatch[2], 10)).padStart(2, "0");
+        const meridian = timeMatch[3] ? timeMatch[3].toUpperCase() : null;
+
+        if (meridian === "AM" && hh === 12) hh = 0;
+        else if (meridian === "PM" && hh < 12) hh += 12;
+
+        if (hh >= 0 && hh <= 23) {
+          return `${String(hh).padStart(2, "0")}:${mm}`;
+        }
+      }
+
       return null;
     }
 
@@ -325,15 +357,11 @@
         const showTable = await fetchSheetTab("Showtimes");
         const parsedShows = [];
         (showTable.rows || []).forEach(row => {
-          const timeCell = row.c && row.c[0] ? (row.c[0].f || row.c[0].v || "") : "";
+          const normalizedTime = normalizeSheetTime(row.c && row.c[0]);
           const titleCell = row.c && row.c[1] ? (row.c[1].v || "") : "";
-          const timeStr = String(timeCell).trim();
           const titleStr = String(titleCell).trim();
-          if (timeStr && titleStr && timeStr.toLowerCase() !== "time" && timeStr.includes(":")) {
-            const parts = timeStr.split(":");
-            const hh = String(parseInt(parts[0], 10)).padStart(2, "0");
-            const mm = String(parseInt(parts[1], 10)).padStart(2, "0");
-            parsedShows.push({ time: `${hh}:${mm}`, title: titleStr });
+          if (normalizedTime && titleStr) {
+            parsedShows.push({ time: normalizedTime, title: titleStr });
           }
         });
         if (parsedShows.length > 0) {
@@ -356,7 +384,7 @@
         if (newNow.length > 0) nowIds = newNow;
         if (newSoon.length > 0) soonIds = newSoon;
 
-        // 3. Settings (Ticker Message 1, 2, 3... எழுதியவை மட்டும் வரும்)
+        // 3. Settings
         const settingTable = await fetchSheetTab("Settings");
         const newTickers = [];
 
@@ -472,14 +500,20 @@
       return `${String(hours).padStart(2, "0")}:${mStr} ${ampm}`;
     }
 
+    // சினிமா நாள் கணக்கீடு: நள்ளிரவு 00:00 முதல் அதிகாலை 04:59 வரை முந்தைய இரவின் தொடர்ச்சியாகக் (24:00 - 28:59) கருதும்
+    function getCinemaDayMinutes(hours, minutes) {
+      const adjustedHours = hours < 5 ? hours + 24 : hours;
+      return adjustedHours * 60 + minutes;
+    }
+
     function updateNextShows() {
       const now = new Date();
-      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+      const currentMinutes = getCinemaDayMinutes(now.getHours(), now.getMinutes());
 
       const upcomingShows = todayShowSchedule
         .map(show => {
           const [h, m] = show.time.split(":").map(Number);
-          return { ...show, totalMinutes: h * 60 + m };
+          return { ...show, totalMinutes: getCinemaDayMinutes(h, m) };
         })
         .filter(show => show.totalMinutes >= currentMinutes)
         .sort((a, b) => a.totalMinutes - b.totalMinutes)
