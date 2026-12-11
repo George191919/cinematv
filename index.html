@@ -275,7 +275,6 @@
     // வாசகம் நகரும் வேகம் (வினாடிக்கு எத்தனை பிக்சல்கள் - குறைந்த எண் = மெதுவாக ஓடும்)
     const TICKER_PIXELS_PER_SEC = 75;
 
-    // Sheet-ல் எழுதப்பட்ட வாசகங்கள் மட்டும் இதில் சேரும்
     let tickerMessages = [];
     let tickerIndex = 0;
     let tickerTimeout = null;
@@ -314,7 +313,6 @@
       return null;
     }
 
-    // Google Visualization JSON API மூலம் Sheet தாள்களைப் படித்தல்
     async function fetchSheetTab(sheetName) {
       const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}&t=${Date.now()}`;
       const res = await fetch(url);
@@ -326,7 +324,7 @@
 
     async function syncFromGoogleSheets() {
       try {
-        // 1. Showtimes தாளிலிருந்து நேரங்களை எடுத்தல்
+        // 1. Showtimes
         const showRows = await fetchSheetTab("Showtimes");
         const parsedShows = [];
         showRows.forEach(row => {
@@ -345,7 +343,7 @@
           todayShowSchedule = parsedShows;
         }
 
-        // 2. Trailers தாளிலிருந்து YouTube லிங்குகளை எடுத்தல்
+        // 2. Trailers
         const trailerRows = await fetchSheetTab("Trailers");
         const newNow = [];
         const newSoon = [];
@@ -361,17 +359,22 @@
         if (newNow.length > 0) nowIds = newNow;
         if (newSoon.length > 0) soonIds = newSoon;
 
-        // 3. Settings தாளிலிருந்து எழுதப்பட்ட Ticker வாசகங்களை மட்டும் எடுத்தல்
+        // 3. Settings (எழுதிய வாசகங்கள் மட்டும் வரும்படி மேம்படுத்தப்பட்டது)
         const settingRows = await fetchSheetTab("Settings");
         const newTickers = [];
         settingRows.forEach(row => {
-          const key = row.c && row.c[0] ? String(row.c[0].v || "").trim().toLowerCase() : "";
-          const val = row.c && row.c[1] ? String(row.c[1].v || "").trim() : "";
-          if (key.includes("ticker") && val !== "") {
-            newTickers.push(val);
+          if (!row.c) return;
+          const cell0 = row.c[0] ? String(row.c[0].f || row.c[0].v || "").trim() : "";
+          const cell1 = row.c[1] ? String(row.c[1].f || row.c[1].v || "").trim() : "";
+          const key = cell0.toLowerCase();
+
+          if (key === "setting" || key === "name") return;
+
+          if (key.includes("ticker") && cell1 !== "" && cell1.toLowerCase() !== "null") {
+            newTickers.push(cell1);
           }
-          if (key.includes("switch") && !isNaN(parseInt(val, 10))) {
-            const sec = parseInt(val, 10);
+          if (key.includes("switch") && !isNaN(parseInt(cell1, 10))) {
+            const sec = parseInt(cell1, 10);
             if (sec >= 15 && sec !== switchSeconds) {
               switchSeconds = sec;
               restartTrailerTimers();
@@ -399,11 +402,12 @@
       if (tickerTimeout) clearTimeout(tickerTimeout);
       isTickerRunning = false;
       const track = document.getElementById("tickerTrack");
-      track.style.animation = "none";
-      track.innerHTML = "";
+      if (track) {
+        track.style.animation = "none";
+        track.innerHTML = "";
+      }
     }
 
-    // எழுதப்பட்ட ஒவ்வொரு வாசகத்தையும் முழுமையாக ஓடவிட்டு, Delay உடன் அடுத்த வாசகத்திற்குச் செல்லுதல்
     function playNextTickerMessage() {
       if (tickerTimeout) clearTimeout(tickerTimeout);
       if (!tickerMessages.length) {
@@ -419,23 +423,23 @@
 
       const track = document.getElementById("tickerTrack");
       track.style.animation = "none";
+      track.style.transform = "translateX(0px)";
       track.innerHTML = `<span class="ticker-text">${msg}</span>`;
 
-      requestAnimationFrame(() => {
+      setTimeout(() => {
         const textSpan = track.querySelector(".ticker-text");
-        const textWidth = textSpan ? textSpan.offsetWidth : 800;
-        const screenWidth = window.innerWidth;
-        const totalDistance = screenWidth + textWidth + 60;
+        const textWidth = textSpan ? textSpan.offsetWidth : 900;
+        const screenWidth = window.innerWidth || 1280;
+        const totalDistance = screenWidth + textWidth + 80;
         const durationSec = Math.max(12, totalDistance / TICKER_PIXELS_PER_SEC);
 
         track.style.setProperty("--scroll-end", `-${totalDistance}px`);
-        void track.offsetWidth;
         track.style.animation = `scrollSingleMessage ${durationSec}s linear forwards`;
 
         tickerTimeout = setTimeout(() => {
           playNextTickerMessage();
         }, (durationSec + TICKER_DELAY_SECONDS) * 1000);
-      });
+      }, 100);
     }
 
     function buildEmbedUrl(videoId) {
