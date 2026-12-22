@@ -20,6 +20,18 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      position: relative;
+    }
+
+    /* Christmas பனி (Snowfall) அடுக்கு - திரையின் மேல் இருக்கும் ஆனால் எதையும் மறைக்காது */
+    #snowCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 9999;
     }
 
     /* மேல் பகுதி: இரண்டு கட்டங்கள் (Now Showing & Coming Soon) */
@@ -235,6 +247,9 @@
 </head>
 <body>
 
+  <!-- ❄️ Christmas பனி கொட்டும் Canvas -->
+  <canvas id="snowCanvas"></canvas>
+
   <!-- மேல் பகுதி: 2 கட்டங்கள் -->
   <div class="tv-main">
     <div class="trailer-box">
@@ -272,6 +287,59 @@
   </div>
 
   <script>
+    // =========================================================================
+    // ❄️ CHRISTMAS SNOWFALL (பனி கொட்டும் அமைப்பு)
+    // =========================================================================
+    (function initSnow() {
+      const canvas = document.getElementById("snowCanvas");
+      const ctx = canvas.getContext("2d");
+      let width = canvas.width = window.innerWidth;
+      let height = canvas.height = window.innerHeight;
+
+      window.addEventListener("resize", () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      const flakeCount = 45; // TV வேகம் குறையாமல் மென்மையாகக் கொட்டும் அளவு
+      const flakes = [];
+
+      for (let i = 0; i < flakeCount; i++) {
+        flakes.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: Math.random() * 4 + 2,       // பனித்துளி அளவு
+          speedY: Math.random() * 1.2 + 0.5, // கீழே விழும் வேகம்
+          speedX: Math.random() * 0.6 - 0.3, // பக்கவாட்டு அசைவு
+          opacity: Math.random() * 0.55 + 0.35
+        });
+      }
+
+      function drawSnow() {
+        ctx.clearRect(0, 0, width, height);
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+          ctx.fill();
+
+          f.y += f.speedY;
+          f.x += f.speedX;
+
+          if (f.y > height + 10) {
+            f.y = -10;
+            f.x = Math.random() * width;
+          }
+          if (f.x > width + 10) f.x = -10;
+          if (f.x < -10) f.x = width + 10;
+        }
+        requestAnimationFrame(drawSnow);
+      }
+
+      drawSnow();
+    })();
+
     // =========================================================================
     // GOOGLE SHEET ID
     // =========================================================================
